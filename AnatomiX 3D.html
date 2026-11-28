@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AnatomiX · Mô phỏng Giải phẫu Người Tương tác</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#070b14;color:#e6edf7;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;height:100vh;overflow:hidden}
+  .app{display:flex;height:100vh}
+  .sidebar{width:268px;background:#0f1725;border-right:1px solid #22314a;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+  .brand{padding:16px 18px 12px;border-bottom:1px solid #22314a}
+  .brand h1{font-size:19px;letter-spacing:.5px;color:#38bdf8;display:flex;align-items:center;justify-content:space-between}
+  .brand h1 span{font-size:10.5px;background:#1e293b;color:#7dd3fc;padding:2px 7px;border-radius:99px;font-weight:600;border:1px solid #334155}
+  .brand p{font-size:11.5px;color:#64748b;margin-top:3px}
+  .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 14px;background:#0b1220;border-bottom:1px solid #22314a}
+  .mode-btn{padding:7px 8px;border-radius:8px;border:1px solid #22314a;background:#131d2e;color:#94a3b8;font-size:12.5px;font-weight:600;cursor:pointer;transition:.2s}
+  .mode-btn:hover{color:#e6edf7;border-color:#38bdf8}
+  .mode-btn.active{background:#0284c7;color:#ffffff;border-color:#38bdf8;box-shadow:0 2px 10px #0284c755}
+  .organ-list{padding:6px 0 14px;flex:1;overflow-y:auto}
+  .organ-list::-webkit-scrollbar{width:7px}
+  .organ-list::-webkit-scrollbar-thumb{background:#2a3b57;border-radius:8px}
+  .sys-header{padding:10px 18px 4px;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;font-weight:700}
+  .organ-item{padding:9px 18px;cursor:pointer;font-size:13.5px;color:#94a3b8;transition:.18s;border-left:3px solid transparent;display:flex;align-items:center;gap:10px}
+  .organ-item:hover{background:#131d2e;color:#e6edf7}
+  .organ-item.active{background:#1b2a42;color:#38bdf8;border-left-color:#38bdf8;font-weight:600}
+  .organ-item .dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+  .main{flex:1;display:flex;flex-direction:column;min-width:0}
+  .stage{flex:1;position:relative;background:radial-gradient(circle at 50% 42%,#12233d 0%,#070b14 74%);overflow:hidden;cursor:grab;touch-action:none}
+  .stage.dragging{cursor:grabbing}
+  .stage svg{width:100%;height:100%;display:block}
+  .top-controls{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;gap:8px;z-index:6;align-items:flex-end}
+  .label-toggle{display:flex;align-items:center;gap:8px;padding:8px 13px;border-radius:9px;border:1px solid #22314a;background:#131d2ee6;color:#cbd5e1;font-size:12.5px;font-weight:600;cursor:pointer;transition:.2s;backdrop-filter:blur(6px)}
+  .label-toggle:hover{border-color:#38bdf8;color:#38bdf8}
+  .label-toggle.active{background:#1b2a42ee;border-color:#38bdf8;color:#38bdf8}
+  .label-toggle .indicator{width:8px;height:8px;border-radius:50%;background:#475569;transition:.2s}
+  .label-toggle.active .indicator{background:#38bdf8;box-shadow:0 0 8px #38bdf8}
+  .zoom-ui{display:flex;flex-direction:column;gap:6px;align-items:center;background:#0f1725cc;padding:6px;border-radius:11px;border:1px solid #22314a;backdrop-filter:blur(6px)}
+  .zoom-ui button{width:34px;height:34px;border-radius:8px;border:1px solid #22314a;background:#131d2e;color:#e6edf7;font-size:17px;cursor:pointer;transition:.2s;display:grid;place-items:center}
+  .zoom-ui button:hover{background:#1b2a42;border-color:#38bdf8;color:#38bdf8}
+  .zoom-ui .pct{font-size:11px;color:#8ea3bd;text-align:center;padding:1px 0;font-weight:600}
+  .hint{position:absolute;left:14px;bottom:14px;font-size:11.5px;color:#64748b;background:#0b1220cc;padding:6px 12px;border-radius:8px;border:1px solid #1e293b;z-index:5;pointer-events:none}
+  .quiz-banner{position:absolute;top:14px;left:14px;max-width:440px;background:#0f1725ee;border:1px solid #38bdf8;border-radius:12px;padding:12px 16px;z-index:6;box-shadow:0 8px 24px #00000080;backdrop-filter:blur(8px);display:none}
+  .quiz-banner.show{display:block}
+  .quiz-banner .q-badge{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:#38bdf8;font-weight:700;margin-bottom:4px}
+  .quiz-banner .q-text{font-size:14px;color:#f1f5f9;font-weight:600;line-height:1.45}
+  .info-panel{height:295px;background:#0f1725;border-top:1px solid #22314a;padding:18px 24px;overflow-y:auto;font-size:13.5px;line-height:1.6;color:#b9c9de;flex-shrink:0}
+  .info-panel h2{font-size:20px;color:#e6edf7;margin-bottom:3px}
+  .info-panel .latin{font-style:italic;color:#8ea3bd;font-size:12px;margin-bottom:8px}
+  .info-panel .summary{padding:10px 14px;background:#131d2e;border-radius:8px;border-left:3px solid #38bdf8;margin-bottom:12px}
+  .info-panel .sec{margin-top:14px}
+  .info-panel .sec h3{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#38bdf8;margin-bottom:6px}
+  .info-panel .sec ul{list-style:none;display:flex;flex-direction:column;gap:5px}
+  .info-panel .sec li{padding-left:16px;position:relative}
+  .info-panel .sec li::before{content:"";position:absolute;left:0;top:7px;width:6px;height:6px;border-radius:50%;background:#38bdf8;opacity:.6}
+  .info-panel .sec.clinical li::before{background:#fb7185}
+  .info-panel::-webkit-scrollbar{width:8px}
+  .info-panel::-webkit-scrollbar-thumb{background:#2a3b57;border-radius:8px}
+
+  /* Quiz UI inside Info Panel */
+  .quiz-box{max-width:860px}
+  .quiz-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #22314a}
+  .quiz-stats{display:flex;gap:12px}
+  .stat-pill{background:#131d2e;border:1px solid #22314a;padding:5px 12px;border-radius:8px;font-size:12.5px;color:#cbd5e1}
+  .stat-pill b{color:#38bdf8}
+  .quiz-prompt{font-size:15px;font-weight:600;color:#f8fafc;margin-bottom:12px;line-height:1.5}
+  .quiz-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+  .quiz-opt{padding:10px 14px;border-radius:9px;border:1px solid #2a3b57;background:#131d2e;color:#e2e8f0;font-size:13.5px;text-align:left;cursor:pointer;transition:.18s;font-weight:500}
+  .quiz-opt:hover:not(:disabled){border-color:#38bdf8;background:#1b2a42}
+  .quiz-opt.correct{background:#064e3b;border-color:#10b981;color:#d1fae5;font-weight:600}
+  .quiz-opt.wrong{background:#7f1d1d;border-color:#ef4444;color:#fecaca}
+  .quiz-feedback{padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:12px;display:none}
+  .quiz-feedback.ok{display:block;background:#064e3b88;border-left:3px solid #10b981;color:#d1fae5}
+  .quiz-feedback.err{display:block;background:#7f1d1d88;border-left:3px solid #ef4444;color:#fecaca}
+  .quiz-next{padding:8px 18px;border-radius:8px;border:none;background:#0284c7;color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:.2s}
+  .quiz-next:hover{background:#0369a1}
+  @media(max-width:900px){
+    .sidebar{width:200px}
+    .info-panel{height:245px;padding:14px 16px}
+    .quiz-options{grid-template-columns:1fr}
+  }
+
+  #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+  .anat-label{position:absolute;font-size:11.5px;font-weight:600;white-space:nowrap;padding:0 12px;transform:translateY(-50%);text-shadow:0 0 3px #070b14,0 0 3px #070b14,0 0 6px #070b14}
+  .anat-label.l{transform:translate(-100%,-50%)}
+  .anat-label i{position:absolute;top:50%;left:0;width:7px;height:7px;border-radius:50%;background:currentColor;transform:translate(-50%,-50%);box-shadow:0 0 6px currentColor}
+  .anat-label.l i{left:auto;right:0;transform:translate(50%,-50%)}
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <h1>AnatomiX <span>ATLAS 2.0</span></h1>
+      <p>Mô phỏng giải phẫu đại thể & vi thể</p>
+    </div>
+    <div class="mode-switch">
+      <button class="mode-btn active" id="modeExploreBtn">Khám phá</button>
+      <button class="mode-btn" id="modeQuizBtn">Trắc nghiệm</button>
+    </div>
+    <div class="organ-list" id="organList"></div>
+  </aside>
+  <main class="main">
+    <div class="stage" id="stage">
+      <div id="labels"></div>
+      <div class="quiz-banner" id="quizBanner">
+        <div class="q-badge" id="quizBadge">Câu hỏi thực hành</div>
+        <div class="q-text" id="quizBannerText"></div>
+      </div>
+      <div class="top-controls">
+        <button class="label-toggle active" id="toggleLabelsBtn" title="Bật hoặc tắt hiển thị nhãn giải phẫu">
+          <span class="indicator"></span>
+          <span id="toggleLabelsText">Nhãn giải phẫu: Bật</span>
+        </button>
+        <div class="zoom-ui">
+          <button id="zoomIn" title="Phóng to">+</button>
+          <button id="zoomOut" title="Thu nhỏ">−</button>
+          <button id="zoomReset" title="Đặt lại góc nhìn">⤾</button>
+          <div class="pct" id="zoomLabel">100%</div>
+        </div>
+      </div>
+      <div class="hint">Kéo để xoay 3D · Cuộn để phóng to · Shift + kéo để di chuyển · Nhấp vào cơ quan để xem chi tiết</div>
+    </div>
+    <div class="info-panel" id="infoPanel"></div>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const stage=document.getElementById('stage'),labelsEl=document.getElementById('labels');
+const infoPanel=document.getElementById('infoPanel'),organListEl=document.getElementById('organList'),zoomLabel=document.getElementById('zoomLabel');
+const toggleLabelsBtn=document.getElementById('toggleLabelsBtn'),toggleLabelsText=document.getElementById('toggleLabelsText');
+const modeExploreBtn=document.getElementById('modeExploreBtn'),modeQuizBtn=document.getElementById('modeQuizBtn');
+const quizBanner=document.getElementById('quizBanner'),quizBadge=document.getElementById('quizBadge'),quizBannerText=document.getElementById('quizBannerText');
+const SYSTEMS = {
+  'tong-quan':{name:'Tổng quan',color:'#38bdf8'},
+  'than-kinh':{name:'Thần kinh',color:'#a78bfa'},
+  'tuan-hoan':{name:'Tuần hoàn',color:'#f43f5e'},
+  'ho-hap':{name:'Hô hấp',color:'#38bdf8'},
+  'tieu-hoa':{name:'Tiêu hóa',color:'#f59e0b'},
+  'tiet-nieu':{name:'Tiết niệu',color:'#facc15'},
+  'noi-tiet':{name:'Nội tiết',color:'#10b981'},
+  'mien-dich':{name:'Miễn dịch',color:'#ec4899'},
+  'co-xuong':{name:'Cơ – Xương khớp',color:'#cbd5e1'}
+};
+
+const ORGANS = {
+  'whole-body': {
+    name: "Toàn cơ thể", latin: "Corpus humanum", system: "tong-quan",
+    summary: "Tổng quan giải phẫu cơ thể người nhìn từ mặt trước (anterior view) với đầy đủ các cơ quan nội tạng theo đúng vị trí sinh lý.",
+    sections: [
+      {t: "Hướng dẫn tương tác", c: [
+        "Nhấp trực tiếp vào bất kỳ cơ quan nào trên hình để chuyển sang chế độ xem giải phẫu chi tiết.",
+        "Dùng nút 'Nhãn giải phẫu: Bật/Tắt' ở góc trên bên phải để ẩn hoặc hiện nhanh các chú thích.",
+        "Cuộn chuột (hoặc chụm 2 ngón tay) để phóng to; kéo giữ chuột để di chuyển vùng quan sát.",
+        "Chuyển sang tab 'Trắc nghiệm' bên trái để tự kiểm tra kiến thức định vị và chức năng cơ quan."
+      ]},
+      {t: "Quy ước hướng giải phẫu", c: [
+        "Hình vẽ theo tư thế giải phẫu chuẩn nhìn từ trước: bên trái hình là bên phải của cơ thể (gan, phổi phải, thận phải).",
+        "Bên phải hình là bên trái của cơ thể (tim lệch trái, dạ dày, lách, phổi trái, thận trái).",
+        "Thận phải nằm thấp hơn thận trái khoảng 1–2 cm do thùy phải của gan đè ở phía trên."
+      ]}
+    ]
+  },
+  brain: { name:"Não bộ", latin:"Encephalon", system:"than-kinh",
+    summary:"Trung tâm điều khiển hệ thần kinh với bề mặt vỏ não nhiều nếp nhăn (hồi não và rãnh não) giúp tăng diện tích chứa hàng chục tỉ tế bào thần kinh.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Nằm trong hộp sọ, bọc bởi 3 lớp màng não (màng cứng, màng nhện, màng nuôi).","Đại não gồm 2 bán cầu, chia 4 thùy chính: thùy trán, thùy đỉnh, thùy chẩm, thùy thái dương ngăn bởi rãnh trung tâm (Rolando) và rãnh bên (Sylvius).","Gian não (đồi thị, vùng dưới đồi), thân não (trung não, cầu não, hành não) và tiểu não phía sau."]},
+      {t:"Chức năng chính",c:["Thùy trán: vận động chủ động, tư duy, ngôn ngữ (vùng Broca).","Thùy đỉnh: cảm giác thân thể; thùy chẩm: thị giác; thùy thái dương: thính giác và trí nhớ.","Tiểu não: giữ thăng bằng và phối hợp động tác tinh vi; hành não: trung tâm hô hấp – tuần hoàn."]},
+      {t:"Liên quan lâm sàng",c:["Đột quỵ não (nhồi máu não hoặc xuất huyết não) gây liệt nửa người, méo miệng, thất ngôn.","Chấn thương sọ não, tăng áp lực nội sọ, bệnh Parkinson, Alzheimer."]}
+    ]
+  },
+  heart: { name:"Tim", latin:"Cor", system:"tuan-hoan",
+    summary:"Khối cơ rỗng 4 buồng đóng vai trò bơm đẩy máu đi khắp cơ thể, kết nối trực tiếp với hệ mạch máu lớn và được nuôi dưỡng bởi hệ động mạch vành.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Nằm trong trung thất giữa, lệch sang trái, mỏm tim hướng xuống dưới – sang trái ngang khoang liên sườn V.","4 buồng tim: tâm nhĩ phải, tâm nhĩ trái, tâm thất phải, tâm thất trái.","Mạch máu lớn: quai động mạch chủ (cho 3 nhánh lớn lên đầu – tay), thân động mạch phổi chia đôi, tĩnh mạch chủ trên/dưới và 4 tĩnh mạch phổi.","Hệ mạch vành: động mạch liên thất trước (LAD), động mạch mũ (LCx) và động mạch vành phải (RCA)."]},
+      {t:"Chức năng chính",c:["Tâm thất phải bơm máu nghèo O₂ lên phổi (tuần hoàn nhỏ).","Tâm thất trái có thành cơ dày nhất, bơm máu giàu O₂ qua động mạch chủ đi nuôi toàn thân (tuần hoàn lớn).","Hệ dẫn truyền tự động (nút xoang, nút nhĩ thất, bó His, mạng Purkinje) duy trì nhịp đập 60–100 lần/phút."]},
+      {t:"Liên quan lâm sàng",c:["Nhồi máu cơ tim cấp do tắc nghẽn động mạch vành (hay gặp nhất ở nhánh LAD).","Hẹp/hở van 2 lá, van động mạch chủ; suy tim; rối loạn nhịp tim (rung nhĩ)."]}
+    ]
+  },
+  lungs: { name:"Phổi", latin:"Pulmones", system:"ho-hap",
+    summary:"Cơ quan trao đổi khí chính với cây phế quản phân nhánh như cành cây dẫn khí tới hàng trăm triệu phế nang.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Nằm hai bên trung thất, đáy tựa lên cơ hoành.","Phổi phải có 3 thùy (trên, giữa, dưới) ngăn bởi rãnh ngang và rãnh chếch.","Phổi trái nhỏ hơn, có 2 thùy (trên, dưới) và khuyết tim ở bờ trước.","Cây phế quản: phế quản gốc → phế quản thùy → tiểu phế quản → phế nang."]},
+      {t:"Chức năng chính",c:["Trao đổi khí O₂ và CO₂ qua màng phế nang – mao mạch.","Điều hòa cân bằng acid–base (pH máu) thông qua thải trừ CO₂."]},
+      {t:"Liên quan lâm sàng",c:["Viêm phổi, lao phổi, tràn khí/tràn dịch khoang màng phổi.","Hen phế quản, bệnh phổi tắc nghẽn mạn tính (COPD), ung thư phế quản – phổi."]}
+    ]
+  },
+  liver: { name:"Gan", latin:"Hepar", system:"tieu-hoa",
+    summary:"Tuyến tiêu hóa lớn nhất cơ thể, gồm thùy phải lớn và thùy trái nhỏ ngăn bởi dây chằng liềm, mặt dưới có túi mật và cuống gan.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Nằm ở tầng trên mạc treo kết tràng ngang, chủ yếu ở hạ sườn phải.","Dây chằng liềm chia gan thành thùy phải và thùy trái; 8 hạ phân thùy Couinaud.","Cuống gan gồm: tĩnh mạch cửa, động mạch gan riêng và ống mật chủ.","Túi mật nằm ở mặt tạng thùy phải, cô đặc và dự trữ dịch mật."]},
+      {t:"Chức năng chính",c:["Chuyển hóa glucid, lipid, protid; tổng hợp albumin và yếu tố đông máu.","Khử độc thuốc, rượu, chuyển amoniac (NH₃) thành ure.","Bài tiết mật giúp nhũ tương hóa và hấp thu chất béo."]},
+      {t:"Liên quan lâm sàng",c:["Xơ gan gây tăng áp lực tĩnh mạch cửa (cổ trướng, giãn tĩnh mạch thực quản).","Viêm gan virus B, C; gan nhiễm mỡ; sỏi túi mật – viêm đường mật."]}
+    ]
+  },
+  stomach: { name:"Dạ dày", latin:"Gaster", system:"tieu-hoa",
+    summary:"Đoạn phình to hình chữ J của ống tiêu hóa, mặt trong có nhiều nếp niêm mạc (rugae) giúp giãn nở và nhào trộn thức ăn với dịch vị.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Nằm dưới cơ hoành trái, nối thực quản qua tâm vị và nối tá tràng qua môn vị.","Các phần: tâm vị, đáy vị, thân vị, hang môn vị, ống môn vị.","Có bờ cong lớn (bên trái) và bờ cong nhỏ (bên phải) với mạng mạch vị mạc nối.","Niêm mạc gấp thành các nếp dọc (rugae) chứa tuyến vị tiết HCl, pepsinogen và chất nhầy."]},
+      {t:"Chức năng chính",c:["Dự trữ tạm thời và co bóp nghiền nhuyễn thức ăn thành nhũ trấp.","Tiết HCl diệt khuẩn và enzym pepsin khởi đầu tiêu hóa protein."]},
+      {t:"Liên quan lâm sàng",c:["Viêm loét dạ dày – tá tràng (do vi khuẩn H. pylori, thuốc NSAID).","Trào ngược dạ dày – thực quản (GERD), hẹp môn vị, ung thư dạ dày."]}
+    ]
+  },
+  'small-intestine': { name:"Ruột non", latin:"Intestinum tenue", system:"tieu-hoa",
+    summary:"Ống tiêu hóa dài 6–7 m xếp thành nhiều quai cuộn trong ổ bụng, niêm mạc có nếp vòng và hàng triệu nhung mao tăng diện tích hấp thu.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Gồm 3 đoạn: tá tràng (hình chữ C ôm đầu tụy), hỗng tràng và hồi tràng.","Hỗng – hồi tràng treo vào thành bụng sau bởi mạc treo ruột non giàu mạch máu.","Niêm mạc có 3 cấp tăng diện tích: nếp vòng (van Kerckring), nhung mao và vi nhung mao (bờ bàn chải)."]},
+      {t:"Chức năng chính",c:["Tiêu hóa hoàn tất thức ăn nhờ dịch tụy, dịch mật và dịch ruột.","Hấp thu hơn 90% chất dinh dưỡng (đường đơn, acid amin, acid béo, vitamin, điện giải)."]},
+      {t:"Liên quan lâm sàng",c:["Tắc ruột non do dính hoặc thoát vị nghẹt; lồng ruột cấp ở trẻ em.","Bệnh Crohn, hội chứng kém hấp thu."]}
+    ]
+  },
+  'large-intestine': { name:"Ruột già", latin:"Intestinum crassum", system:"tieu-hoa",
+    summary:"Đoạn cuối ống tiêu hóa tạo thành khung quanh ruột non, đặc trưng bởi các túi phình kết tràng (haustra), dải cơ dọc (taeniae coli) và ruột thừa.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Gồm: manh tràng (kèm ruột thừa), đại tràng lên, đại tràng ngang, đại tràng xuống, đại tràng sigma và trực tràng.","Đặc điểm nhận diện: 3 dải cơ dọc, các bướu/túi phình kết tràng (haustra) và túi thừa mạc nối.","Van hồi manh tràng ngăn trào ngược từ ruột già lên ruột non."]},
+      {t:"Chức năng chính",c:["Tái hấp thu nước và điện giải để cô đặc chất bã thành phân.","Hệ vi sinh vật đường ruột lên men chất xơ và tổng hợp vitamin K, nhóm B."]},
+      {t:"Liên quan lâm sàng",c:["Viêm ruột thừa cấp (đau hố chậu phải tại điểm McBurney).","Polyp đại trực tràng, ung thư đại tràng, viêm túi thừa, hội chứng ruột kích thích."]}
+    ]
+  },
+  kidneys: { name:"Thận", latin:"Ren / Nephros", system:"tiet-nieu",
+    summary:"Cặp cơ quan hình hạt đậu nằm sau phúc mạc, bổ dọc thấy rõ vùng vỏ thận, các tháp tủy thận, đài – bể thận và cuống mạch thận lớn.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Nằm hai bên cột sống thắt lưng; thận phải thấp hơn thận trái ~1–2 cm do gan đè phía trên.","Cấu trúc đại thể: vỏ thận (ngoài), tủy thận gồm 8–12 tháp Malpighi (trong), đài thận nhỏ/lớn → bể thận → niệu quản.","Đơn vị chức năng là nephron (cầu thận, ống lượn gần, quai Henle, ống lượn xa)."]},
+      {t:"Chức năng chính",c:["Lọc máu tạo nước tiểu, đào thải ure, creatinin, acid uric và độc chất.","Điều hòa thể tích dịch, điện giải (Na⁺, K⁺, Ca²⁺), huyết áp (renin) và tạo hồng cầu (EPO)."]},
+      {t:"Liên quan lâm sàng",c:["Sỏi thận – sỏi niệu quản gây cơn đau quặn thận và thận ứ nước.","Viêm cầu thận, hội chứng thận hư, suy thận cấp và bệnh thận mạn."]}
+    ]
+  },
+  pancreas: { name:"Tụy", latin:"Pancreas", system:"tieu-hoa",
+    summary:"Tuyến tiêu hóa có cấu trúc tiểu thùy đặc trưng (giống chùm nho), nằm vắt ngang sau dạ dày với ống tụy chính chạy suốt chiều dài tuyến.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Nằm sau phúc mạc, vắt ngang cột sống L1–L2 từ khung tá tràng tới rốn lách.","Gồm 4 phần: đầu tụy (có mỏm móc), cổ tụy, thân tụy và đuôi tụy.","Ống tụy chính (Wirsung) hợp với ống mật chủ đổ vào nhú tá lớn (bóng Vater)."]},
+      {t:"Chức năng chính",c:["Ngoại tiết: nang tuyến tiết enzym amylase, lipase, trypsinogen và ion HCO₃⁻.","Nội tiết: tiểu đảo Langerhans tiết insulin (tế bào β) và glucagon (tế bào α)."]},
+      {t:"Liên quan lâm sàng",c:["Đái tháo đường type 1 và type 2.","Viêm tụy cấp (thường do sỏi mật hoặc rượu), ung thư đầu tụy gây vàng da tắc mật."]}
+    ]
+  },
+  spleen: { name:"Lách", latin:"Splen / Lien", system:"mien-dich",
+    summary:"Cơ quan bạch huyết lớn nhất cơ thể với bờ trên có khuyết đặc trưng, rốn lách tiếp nhận động – tĩnh mạch lách và cấu trúc tủy đỏ – tủy trắng.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Nằm ở ô dưới hoành trái, sau dạ dày, ngang mức xương sườn 9–11.","Mặt hoành nhẵn lồi; mặt tạng có rốn lách với động mạch lách ngoằn ngoèo.","Nhu mô chia thành tủy trắng (nang lympho) và tủy đỏ (xoang tĩnh mạch chứa hồng cầu)."]},
+      {t:"Chức năng chính",c:["Tiêu hủy hồng cầu già, tiểu cầu bất thường và dự trữ máu.","Sản xuất kháng thể, lympho bào tham gia miễn dịch chống vi khuẩn có vỏ bọc."]},
+      {t:"Liên quan lâm sàng",c:["Vỡ lách do chấn thương bụng kín vùng hạ sườn trái gây xuất huyết nội ồ ạt.","Lách to trong xơ gan tăng áp cửa, sốt rét, bệnh lý huyết học."]}
+    ]
+  },
+  thyroid: { name:"Tuyến giáp", latin:"Glandula thyroidea", system:"noi-tiet",
+    summary:"Tuyến nội tiết hình cánh bướm ôm lấy mặt trước – bên sụn khí quản, giàu mạch máu nuôi và chứa hàng triệu nang giáp.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Nằm ở vùng cổ trước, dưới sụn giáp, trước các vòng sụn khí quản 2–4.","Gồm 2 thùy phải – trái nối qua eo giáp (thường có thêm thùy tháp đi lên).","Vi thể gồm các nang giáp chứa chất keo thyroglobulin và tế bào C."]},
+      {t:"Chức năng chính",c:["Tổng hợp hormone T3, T4 điều hòa tốc độ chuyển hóa, sinh nhiệt và phát triển thần kinh.","Tiết calcitonin giúp hạ nồng độ calci máu."]},
+      {t:"Liên quan lâm sàng",c:["Bướu cổ đơn thuần, cường giáp (Basedow), suy giáp, nhân giáp và ung thư tuyến giáp."]}
+    ]
+  },
+  trachea: { name:"Khí quản", latin:"Trachea", system:"ho-hap",
+    summary:"Ống dẫn khí hình trụ dẹt phía sau, được giữ luôn mở nhờ 16–20 vòng sụn trong hình chữ C xếp chồng lên nhau.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Tiếp nối thanh quản từ ngang đốt sống C6 tới T4–T5 thì chia đôi tại cựa khí quản (carina).","Thành trước và hai bên có 16–20 vòng sụn chữ C; thành sau là màng cơ trơn khí quản.","Lòng ống lót biểu mô trụ giả tầng có lông chuyển và tế bào đài tiết nhầy."]},
+      {t:"Chức năng chính",c:["Dẫn, làm ấm, làm ẩm không khí đi vào phổi.","Hệ thống lông chuyển – chất nhầy quét bụi bẩn và vi khuẩn ngược lên hầu họng."]},
+      {t:"Liên quan lâm sàng",c:["Dị vật đường thở dễ rơi vào phế quản gốc phải (do dốc và rộng hơn bên trái).","Mở khí quản cấp cứu khi tắc nghẽn đường hô hấp trên."]}
+    ]
+  },
+  bladder: { name:"Bàng quang", latin:"Vesica urinaria", system:"tiet-nieu",
+    summary:"Túi cơ trơn (cơ detrusor) đàn hồi nằm sau xương mu, nhận nước tiểu từ hai niệu quản và tống xuất qua niệu đạo.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Nằm trong chậu hông bé, ngay sau khớp mu.","Thành gồm 4 lớp, nổi bật là lớp cơ detrusor đan chéo nhiều hướng.","Đáy có tam giác bàng quang (Lieutaud) giới hạn bởi 2 lỗ niệu quản và lỗ niệu đạo trong."]},
+      {t:"Chức năng chính",c:["Chứa đựng nước tiểu (dung tích sinh lý 300–500 mL) ở áp suất thấp.","Co bóp đồng bộ với mở cơ thắt niệu đạo để bài xuất nước tiểu."]},
+      {t:"Liên quan lâm sàng",c:["Viêm bàng quang cấp, sỏi bàng quang, bí tiểu cấp, bàng quang tăng hoạt."]}
+    ]
+  },
+  skeleton: { name:"Bộ xương người", latin:"Systema skeletale", system:"co-xuong",
+    summary:"Khung nâng đỡ gồm 206 xương ở người trưởng thành, chia thành bộ xương trục (sọ, cột sống, lồng ngực) và bộ xương treo (đai vai, đai chậu, xương chi).",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Bộ xương trục (80 xương): hộp sọ, xương móng, cột sống (7 đốt cổ, 12 ngực, 5 thắt lưng, xương cùng – cụt), xương ức và 12 đôi xương sườn.","Bộ xương treo (126 xương): đai vai (xương đòn, xương bả vai), xương chi trên (cánh tay, quay, trụ, bàn tay), đai chậu và xương chi dưới (đùi, bánh chè, chày, mác, bàn chân).","Cấu tạo vi thể xương đặc gồm các đơn vị Osteon (hệ thống Havers) đồng tâm."]},
+      {t:"Chức năng chính",c:["Nâng đỡ cơ thể, tạo khung hình dáng và bảo vệ các cơ quan sinh tồn (não, tim, phổi, tủy sống).","Tạo đòn bẩy cho hệ cơ vận động; tủy đỏ xương tạo hồng cầu, bạch cầu, tiểu cầu và dự trữ calci – phospho."]},
+      {t:"Liên quan lâm sàng",c:["Gãy xương (xương đòn, cổ xương đùi, đầu dưới xương quay), loãng xương ở người cao tuổi.","Thoát vị đĩa đệm cột sống, cong vẹo cột sống, thoái hóa khớp."]}
+    ]
+  },
+  muscles: { name:"Hệ cơ vận động", latin:"Systema musculare", system:"co-xuong",
+    summary:"Hệ thống hơn 600 cơ vân bám vào xương qua gân, tạo lực co rút nhờ sự trượt lên nhau của các sợi protein Actin và Myosin.",
+    sections:[
+      {t:"Vị trí & cấu trúc",c:["Vùng đầu – cổ: cơ thái dương, cơ nhai, cơ ức đòn chũm.","Vùng thân mình: cơ ngực lớn, cơ thẳng bụng (chia múi bởi các trẽ gân), cơ chéo bụng ngoài.","Vùng chi trên & chi dưới: cơ delta, cơ nhị đầu cánh tay, cơ tam đầu, cơ tứ đầu đùi, cơ may, cơ chày trước.","Đơn vị co cơ vi thể là Sarcomere gồm các sợi dày Myosin và sợi mảnh Actin."]},
+      {t:"Chức năng chính",c:["Tạo chuyển động cơ thể, duy trì tư thế đứng thẳng và thăng bằng.","Sinh nhiệt (chiếm ~85% nhiệt lượng cơ thể khi run rẩy hoặc vận động mạnh) và bảo vệ tạng ổ bụng."]},
+      {t:"Liên quan lâm sàng",c:["Căng cơ, rách cơ, đứt gân (gân Achilles, gân chóp xoay), chuột rút.","Nhược cơ (Myasthenia gravis), loạn dưỡng cơ Duchenne, hội chứng chèn ép khoang."]}
+    ]
+  }
+};
+
+let currentOrganId='whole-body',labelsVisible=true,appMode='explore';
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function updateLabelVisibility(){labelsEl.style.display=labelsVisible?'':'none'}
+toggleLabelsBtn.addEventListener('click',()=>{labelsVisible=!labelsVisible;toggleLabelsBtn.classList.toggle('active',labelsVisible);toggleLabelsText.textContent=labelsVisible?'Nhãn giải phẫu: Bật':'Nhãn giải phẫu: Tắt';updateLabelVisibility()});
+
+const QUIZ_QUESTIONS = [
+  {type:'locate', target:'liver', prompt:'Nhấp chọn vị trí của GAN trên mô hình Toàn cơ thể.', explain:'Gan nằm ở tầng trên mạc treo kết tràng ngang, chủ yếu ở hạ sườn phải (bên trái hình nhìn từ mặt trước).'},
+  {type:'locate', target:'stomach', prompt:'Nhấp chọn vị trí của DẠ DÀY trên mô hình Toàn cơ thể.', explain:'Dạ dày hình chữ J nằm dưới cơ hoành trái (bên phải hình), nối thực quản với tá tràng.'},
+  {type:'locate', target:'spleen', prompt:'Nhấp chọn vị trí của LÁCH trên mô hình Toàn cơ thể.', explain:'Lách nằm sâu ở ô dưới hoành trái, ngay phía sau và bên trái dạ dày.'},
+  {type:'locate', target:'pancreas', prompt:'Nhấp chọn vị trí của TỤY trên mô hình Toàn cơ thể.', explain:'Tụy nằm vắt ngang sau dạ dày ở mức đốt sống thắt lưng L1–L2, đầu tụy ôm bởi khung tá tràng.'},
+  {type:'locate', target:'kidneys', prompt:'Nhấp chọn vị trí của THẬN trên mô hình Toàn cơ thể.', explain:'Hai thận nằm sau phúc mạc hai bên cột sống; thận phải hơi thấp hơn thận trái do gan đè phía trên.'},
+  {type:'locate', target:'thyroid', prompt:'Nhấp chọn vị trí của TUYẾN GIÁP trên mô hình Toàn cơ thể.', explain:'Tuyến giáp hình cánh bướm nằm ở vùng cổ trước, ôm lấy mặt trước và hai bên sụn khí quản.'},
+  {type:'locate', target:'bladder', prompt:'Nhấp chọn vị trí của BÀNG QUANG trên mô hình Toàn cơ thể.', explain:'Bàng quang nằm trong chậu hông bé, ngay phía sau xương mu.'},
+  {type:'mcq', organ:'heart', prompt:'Nhánh động mạch vành nào thường bị tắc nghẽn nhất trong nhồi máu cơ tim vùng trước – vách?', options:['Động mạch liên thất trước (LAD)', 'Động mạch cảnh chung trái', 'Tĩnh mạch chủ trên', 'Động mạch phổi phải'], answer:0, explain:'Động mạch liên thất trước (LAD) cấp máu cho phần lớn vách liên thất và thành trước tâm thất trái.'},
+  {type:'mcq', organ:'lungs', prompt:'Đặc điểm giải phẫu nào giúp phân biệt phổi phải và phổi trái?', options:['Phổi phải có 3 thùy, phổi trái có 2 thùy và khuyết tim', 'Phổi phải có 2 thùy, phổi trái có 3 thùy', 'Cả hai phổi đều có 3 thùy bằng nhau', 'Phổi trái không có rãnh chếch'], answer:0, explain:'Phổi phải có rãnh ngang và rãnh chếch chia thành 3 thùy; phổi trái có khuyết tim nên chỉ chia 2 thùy.'},
+  {type:'mcq', organ:'brain', prompt:'Rãnh nào ngăn cách thùy trán ở phía trước với thùy đỉnh ở phía sau trên vỏ đại não?', options:['Rãnh trung tâm (Rolando)', 'Rãnh bên (Sylvius)', 'Rãnh đỉnh – chẩm', 'Thể chai'], answer:0, explain:'Rãnh trung tâm (rãnh Rolando) chạy từ bờ trên bán cầu đi xuống, phân giới hồi trước trung tâm (vận động) và hồi sau trung tâm (cảm giác).'},
+  {type:'mcq', organ:'large-intestine', prompt:'Ba đặc điểm giải phẫu đặc trưng giúp nhận diện ruột già so với ruột non là gì?', options:['Túi phình kết tràng (haustra), dải cơ dọc và túi thừa mạc nối', 'Nhung mao, nếp vòng Kerckring và mảng Peyer', 'Nếp niêm mạc rugae, tâm vị và môn vị', 'Tháp Malpighi, đài thận và bể thận'], answer:0, explain:'Ruột già có 3 dải cơ dọc (taeniae coli) co rút tạo nên các bướu phình kết tràng (haustra) đặc trưng.'},
+  {type:'mcq', organ:'skeleton', prompt:'Đơn vị cấu trúc vi thể cơ bản của mô xương đặc được gọi là gì?', options:['Hệ thống Havers (Osteon)', 'Tiểu đảo Langerhans', 'Đơn vị co cơ Sarcomere', 'Cầu thận Malpighi'], answer:0, explain:'Mỗi Osteon gồm các lá xương đồng tâm bao quanh ống Havers chứa mạch máu và thần kinh nuôi xương.'}
+];
+
+let quizState = { score: 0, streak: 0, idx: 0, answered: false };
+
+function startQuizQuestion(){
+  quizState.answered = false;
+  const q = QUIZ_QUESTIONS[quizState.idx % QUIZ_QUESTIONS.length];
+
+  if(q.type === 'locate'){
+    selectOrgan('whole-body', true);
+    labelsVisible = false;
+    toggleLabelsBtn.classList.remove('active');
+    toggleLabelsText.textContent = 'Nhãn giải phẫu: Tắt';
+    updateLabelVisibility();
+
+    quizBanner.classList.add('show');
+    quizBadge.textContent = `Câu ${quizState.idx + 1} · Định vị trên cơ thể`;
+    quizBannerText.textContent = q.prompt;
+
+    infoPanel.innerHTML = `
+      <div class="quiz-box">
+        <div class="quiz-header">
+          <h2>Chế độ Trắc nghiệm Giải phẫu</h2>
+          <div class="quiz-stats">
+            <div class="stat-pill">Điểm: <b>${quizState.score}</b></div>
+            <div class="stat-pill">Chuỗi đúng: <b>${quizState.streak} 🔥</b></div>
+          </div>
+        </div>
+        <div class="quiz-prompt">${q.prompt}</div>
+        <div class="quiz-feedback" id="quizFeedback"></div>
+        <button class="quiz-next" id="quizNextBtn">Câu tiếp theo →</button>
+      </div>
+    `;
+  } else {
+    selectOrgan(q.organ, true);
+    labelsVisible = false;
+    toggleLabelsBtn.classList.remove('active');
+    toggleLabelsText.textContent = 'Nhãn giải phẫu: Tắt';
+    updateLabelVisibility();
+
+    quizBanner.classList.add('show');
+    quizBadge.textContent = `Câu ${quizState.idx + 1} · Kiến thức chuyên sâu`;
+    quizBannerText.textContent = q.prompt;
+
+    const optsHtml = q.options.map((opt, i) => `<button class="quiz-opt" data-idx="${i}">${String.fromCharCode(65+i)}. ${opt}</button>`).join('');
+    infoPanel.innerHTML = `
+      <div class="quiz-box">
+        <div class="quiz-header">
+          <h2>Chế độ Trắc nghiệm Giải phẫu</h2>
+          <div class="quiz-stats">
+            <div class="stat-pill">Điểm: <b>${quizState.score}</b></div>
+            <div class="stat-pill">Chuỗi đúng: <b>${quizState.streak} 🔥</b></div>
+          </div>
+        </div>
+        <div class="quiz-prompt">${q.prompt}</div>
+        <div class="quiz-options">${optsHtml}</div>
+        <div class="quiz-feedback" id="quizFeedback"></div>
+        <button class="quiz-next" id="quizNextBtn">Câu tiếp theo →</button>
+      </div>
+    `;
+    infoPanel.querySelectorAll('.quiz-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if(quizState.answered) return;
+        quizState.answered = true;
+        const chosen = parseInt(btn.dataset.idx, 10);
+        const fb = document.getElementById('quizFeedback');
+        infoPanel.querySelectorAll('.quiz-opt').forEach(b => b.disabled = true);
+        if(chosen === q.answer){
+          btn.classList.add('correct');
+          quizState.score += 10;
+          quizState.streak += 1;
+          fb.className = 'quiz-feedback ok';
+          fb.textContent = 'Chính xác! ' + q.explain;
+        } else {
+          btn.classList.add('wrong');
+          infoPanel.querySelector(`.quiz-opt[data-idx="${q.answer}"]`).classList.add('correct');
+          quizState.streak = 0;
+          fb.className = 'quiz-feedback err';
+          fb.textContent = 'Chưa chính xác. ' + q.explain;
+        }
+        labelsVisible = true;
+        toggleLabelsBtn.classList.add('active');
+        toggleLabelsText.textContent = 'Nhãn giải phẫu: Bật';
+        updateLabelVisibility();
+      });
+    });
+  }
+
+  document.getElementById('quizNextBtn').addEventListener('click', () => {
+    quizState.idx += 1;
+    startQuizQuestion();
+  });
+}
+
+function handleBodyQuizClick(clickedName, bodyEl, glowEl){
+  const q = QUIZ_QUESTIONS[quizState.idx % QUIZ_QUESTIONS.length];
+  if(q.type !== 'locate' || quizState.answered) return;
+  const fb = document.getElementById('quizFeedback');
+  if(!fb) return;
+
+  if(clickedName === q.target){
+    quizState.answered = true;
+    quizState.score += 10;
+    quizState.streak += 1;
+    flash(clickedName);
+    fb.className = 'quiz-feedback ok';
+    fb.textContent = `Chính xác! Bạn đã chọn đúng ${ORGANS[q.target].name}. ${q.explain}`;
+    labelsVisible = true;
+    toggleLabelsBtn.classList.add('active');
+    toggleLabelsText.textContent = 'Nhãn giải phẫu: Bật';
+    updateLabelVisibility();
+  } else {
+    quizState.streak = 0;
+    const wrongName = ORGANS[clickedName] ? ORGANS[clickedName].name : clickedName;
+    fb.className = 'quiz-feedback err';
+    fb.textContent = `Bạn vừa chọn "${wrongName}". Hãy thử nhấp lại vào đúng vị trí của ${ORGANS[q.target].name} nhé!`;
+  }
+}
+
+modeExploreBtn.addEventListener('click', () => {
+  appMode = 'explore';
+  modeExploreBtn.classList.add('active');
+  modeQuizBtn.classList.remove('active');
+  quizBanner.classList.remove('show');
+  labelsVisible = true;
+  toggleLabelsBtn.classList.add('active');
+  toggleLabelsText.textContent = 'Nhãn giải phẫu: Bật';
+  selectOrgan(currentOrganId);
+});
+
+modeQuizBtn.addEventListener('click', () => {
+  appMode = 'quiz';
+  modeQuizBtn.classList.add('active');
+  modeExploreBtn.classList.remove('active');
+  startQuizQuestion();
+});
+
+/* =====================================================================
+   HIỂN THỊ DANH SÁCH & ĐIỀU HƯỚNG CƠ QUAN
+   ===================================================================== */
+function renderOrganList(){
+  organListEl.innerHTML = '';
+  const groups = [
+    {title: 'Tổng quan', ids: ['whole-body']},
+    {title: 'Nội tạng & Thần kinh', ids: ['brain', 'thyroid', 'trachea', 'lungs', 'heart', 'liver', 'stomach', 'spleen', 'pancreas', 'kidneys', 'small-intestine', 'large-intestine', 'bladder']},
+    {title: 'Hệ vận động', ids: ['skeleton', 'muscles']}
+  ];
+  groups.forEach(g => {
+    const h = document.createElement('div');
+    h.className = 'sys-header';
+    h.textContent = g.title;
+    organListEl.appendChild(h);
+
+    g.ids.forEach(id => {
+      const org = ORGANS[id];
+      const sys = SYSTEMS[org.system];
+      const div = document.createElement('div');
+      div.className = 'organ-item';
+      div.dataset.id = id;
+      if(id === 'whole-body'){
+        div.innerHTML = '<span class="dot" style="background:linear-gradient(135deg,#a78bfa,#10b981,#38bdf8,#f43f5e,#f59e0b);"></span>' + org.name;
+      } else {
+        div.innerHTML = `<span class="dot" style="background:${sys.color}"></span>${org.name}`;
+      }
+      div.addEventListener('click', ()=> {
+        if(appMode === 'quiz'){
+          appMode = 'explore';
+          modeExploreBtn.classList.add('active');
+          modeQuizBtn.classList.remove('active');
+          quizBanner.classList.remove('show');
+        }
+        selectOrgan(id);
+      });
+      organListEl.appendChild(div);
+    });
+  });
+}
+
+function renderInfo(organ){
+  let html = `<h2>${organ.name}</h2><div class="latin">${organ.latin}</div><div class="summary">${organ.summary}</div>`;
+  organ.sections.forEach(sec=>{
+    const clinical = sec.t.toLowerCase().includes('lâm sàng');
+    html += `<div class="sec${clinical?' clinical':''}"><h3>${sec.t}</h3><ul>${sec.c.map(li=>`<li>${li}</li>`).join('')}</ul></div>`;
+  });
+  infoPanel.innerHTML = html;
+  infoPanel.scrollTop = 0;
+}
+
+/* ===== 3D SCENE ===== */
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.insertBefore(renderer.domElement,stage.firstChild);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(38,1,.1,200);
+scene.add(cam,new THREE.AmbientLight(0xffffff,.7));
+const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(4,6,3);cam.add(dl);
+const rl=new THREE.PointLight(0x38bdf8,.5,80);rl.position.set(-6,3,-4);cam.add(rl);
+const OB={},PICK=[],SP=new THREE.SphereGeometry(1,40,28);
+function G(id){const g=new THREE.Group();scene.add(g);OB[id]={g,mats:[],top:1,cur:1,em:0,flash:0,solid:true};return g}
+function M(g,geo,col,x,y,z,s,r){const id=[...Object.keys(OB)].find(k=>OB[k].g===g);
+  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:col,roughness:.55,metalness:.05,emissive:col,emissiveIntensity:0}));
+  m.position.set(x||0,y||0,z||0);m.scale.set(...(s||[1,1,1]));m.rotation.set(...(r||[0,0,0]));m.userData.id=id;g.add(m);OB[id].mats.push(m.material);PICK.push(m);return m}
+const E=(g,c,x,y,z,a,b,d,r)=>M(g,SP,c,x,y,z,[a,b,d],r);
+const CY=(g,c,x,y,z,r,h,rot)=>M(g,new THREE.CylinderGeometry(r,r,h,16),c,x,y,z,null,rot);
+const TB=(g,p,r,c)=>M(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map(a=>new THREE.Vector3(...a))),Math.max(80,p.length*16),r,10,false),c);
+
+/* body shell (ghost) */
+const SM=new THREE.MeshStandardMaterial({color:'#38bdf8',transparent:true,opacity:.07,depthWrite:false,roughness:.3});
+const CG=new THREE.CylinderGeometry(1,1,1,32);
+const sh=(geo,x,y,z,s)=>{const m=new THREE.Mesh(geo,SM);m.position.set(x,y,z);m.scale.set(...s);scene.add(m)};
+sh(SP,0,7.7,.1,[1.75,2,1.9]);sh(CG,0,5.9,0,[.75,1.4,.75]);sh(new THREE.CylinderGeometry(1.15,.95,1,32),0,.1,0,[3,10.5,1.75]);
+for(const s of[-1,1]){sh(CG,s*4.5,1,0,[.65,8,.65]);sh(SP,s*3.6,5,0,[1,1,1]);sh(CG,s*1.6,-7.3,0,[1,4.6,1])}
+
+/* organs */
+(g=>{E(g,'#f0a6b8',-.62,7.9,.1,.85,1.1,1.3);E(g,'#f0a6b8',.62,7.9,.1,.85,1.1,1.3);E(g,'#d98aa0',0,6.9,-.9,.9,.55,.6);CY(g,'#e9a3b4',0,6.5,-.35,.22,1.2)})(G('brain'));
+(g=>{E(g,'#10b981',-.4,5.6,.55,.25,.55,.22,[0,0,.15]);E(g,'#10b981',.4,5.6,.55,.25,.55,.22,[0,0,-.15]);E(g,'#10b981',0,5.3,.6,.4,.1,.15)})(G('thyroid'));
+(g=>{CY(g,'#bae6fd',0,4.6,.25,.22,3);for(let i=0;i<9;i++)M(g,new THREE.TorusGeometry(.26,.04,8,16),'#7dd3fc',0,5.9-i*.33,.25,null,[Math.PI/2,0,0]);
+ CY(g,'#bae6fd',-.55,3.0,.2,.17,1.4,[0,0,.9]);CY(g,'#bae6fd',.55,3.0,.2,.17,1.4,[0,0,-.9])})(G('trachea'));
+(g=>{E(g,'#e8a0b0',-1.6,2.5,-.1,1.15,2,1);E(g,'#e39aae',1.5,2.5,-.1,1,2,.95)})(G('lungs'));
+(g=>{E(g,'#dc2626',.55,2,.75,.95,1.2,.85,[0,0,.5]);E(g,'#b91c1c',-.05,2.9,.5,.55,.45,.5);
+ TB(g,[[.2,3,.55],[.1,3.8,.5],[.7,4.2,.2],[1.2,3.4,-.2],[1.1,2.4,-.5]],.26,'#ef4444');TB(g,[[.6,2.9,.95],[.9,3.6,.7]],.2,'#3b82f6');TB(g,[[-.4,3,.5],[-.45,4.3,.3]],.18,'#2563eb')})(G('heart'));
+(g=>{E(g,'#9a3412',-1.35,.45,.55,2.1,1,1.05,[0,0,.12]);E(g,'#9a3412',.45,.7,.55,1.2,.65,.8);E(g,'#16a34a',-1.9,-.3,1.1,.25,.35,.2)})(G('liver'));
+(g=>{TB(g,[[.6,1.6,.25],[1.2,.9,.5],[2,.1,.55],[1.7,-.8,.6],[.8,-1.1,.65],[.1,-.6,.55]],.62,'#f4a58a');E(g,'#f4a58a',.9,1.3,.3,.8,.8,.7)})(G('stomach'));
+(g=>{E(g,'#7e22ce',2.35,.7,-.7,.45,.95,.5,[0,0,-.2])})(G('spleen'));
+(g=>{TB(g,[[-1.4,-.2,.05],[-.5,-.05,.1],[.5,.1,0],[1.5,.5,-.3],[2,.7,-.5]],.28,'#fbbf24');E(g,'#fbbf24',-1.3,-.3,.05,.5,.45,.35)})(G('pancreas'));
+(g=>{E(g,'#b91c1c',-1.3,-.1,-1.05,.5,.95,.45);E(g,'#b91c1c',1.3,.2,-1.05,.5,.95,.45);
+ TB(g,[[-1.3,-1,-1],[-1,-2.5,-.3],[-.4,-4,.4]],.06,'#fde68a');TB(g,[[1.3,-.7,-1],[1,-2.5,-.3],[.4,-4,.4]],.06,'#fde68a')})(G('kidneys'));
+(g=>{const p=[];for(let i=0;i<90;i++){const r=Math.floor(i/15),k=i%15,x=(r%2?-1:1)*(-1.5+3*k/14);p.push([x,-1.3-r*.45+.22*Math.sin(k*1.7+r),.5+.2*Math.cos(k*1.3+r*2)])}TB(g,p,.2,'#f9a8d4')})(G('small-intestine'));
+(g=>{TB(g,[[-2,-3.6,.4],[-2.2,-2.5,.4],[-2.1,-1.2,.35],[-1.2,-.85,.7],[0,-.95,.8],[1.2,-.85,.7],[2.1,-1.2,.35],[2.2,-2.5,.4],[2,-3.5,.4],[1.2,-3.9,.5],[.4,-3.4,.5],[-.3,-3.9,.5],[-.1,-4.3,-.4]],.33,'#f59e0b');E(g,'#f59e0b',-2,-3.8,.4,.45,.45,.45)})(G('large-intestine'));
+(g=>{E(g,'#facc15',0,-4.7,.6,.7,.65,.65)})(G('bladder'));
+(g=>{const C='#e5e7eb';E(g,C,0,7.7,.1,1.5,1.75,1.65);E(g,C,0,6.3,.8,.9,.5,.7);
+ for(let i=0;i<24;i++)CY(g,C,0,5.6-i*.42,-1.15-.3*Math.sin(i/8),.28,.34);
+ for(let i=0;i<10;i++){const s=1-Math.abs(i-3)*.07,geo=new THREE.TorusGeometry(1,.045,8,48,1.75*Math.PI);geo.rotateZ(1.625*Math.PI);M(g,geo,C,0,4.5-i*.38,-.1,[2.5*s,1.6*s,1],[Math.PI/2,0,0])}
+ M(g,new THREE.BoxGeometry(.5,3,.18),C,0,3.5,1.5);M(g,new THREE.TorusGeometry(1,.3,12,32),C,0,-4.2,0,[2.1,1.5,1],[Math.PI/2,0,0]);
+ for(const s of[-1,1]){E(g,C,s*2.1,-3.5,-.2,.9,1.1,.35,[0,0,s*.3]);CY(g,C,s*1.5,5.1,.9,.1,3,[0,0,Math.PI/2]);CY(g,C,s*4.5,2.8,0,.2,4.6);CY(g,C,s*4.5,-1.3,0,.15,4);CY(g,C,s*1.6,-7.3,0,.3,4.6);E(g,C,s*1.4,-5,0,.5,.5,.5)}})(G('skeleton'));
+(g=>{const R='#b91c1c',R2='#dc2626';E(g,R,0,5.2,-1.4,2.6,1.4,.4);
+ for(const s of[-1,1]){E(g,R,s*1.3,3.6,1.55,1.4,1.1,.5);E(g,R2,s*3.7,4.9,0,.9,.9,.9);CY(g,R,s*4.5,2.6,0,.5,4.2);CY(g,R2,s*4.5,-1.5,0,.42,4);CY(g,R,s*1.6,-7.3,0,.9,4.6);
+  for(let i=0;i<4;i++)E(g,R2,s*.55,1.7-i*1,1.75,.5,.42,.2);E(g,R,s*2.3,-.5,1,.7,2.2,.6);CY(g,R,s*.8,5.8,.3,.22,2.2,[0,0,-s*.25])}})(G('muscles'));
+OB.skeleton.top=OB.muscles.top=0;
+
+/* labels */
+const LBL={brain:[.62,7.9,.1,'r'],thyroid:[-.4,5.6,.55,'l'],trachea:[0,4.6,.25,'l'],lungs:[-2.4,3.2,.5,'l'],heart:[1,2.2,1,'r'],liver:[-2.4,.8,.8,'l'],stomach:[1.9,.1,.55,'r'],spleen:[2.35,.7,-.7,'r'],pancreas:[.5,.1,0,'l'],kidneys:[-1.3,-.1,-1.05,'l'],'small-intestine':[1,-2.3,.55,'r'],'large-intestine':[-2.2,-2.5,.4,'l'],bladder:[0,-4.7,.6,'r']};
+for(const k in LBL){const d=document.createElement('div');d.className='anat-label '+LBL[k][3];d.style.color=SYSTEMS[ORGANS[k].system].color;d.innerHTML='<i></i>'+ORGANS[k].name;labelsEl.appendChild(d);LBL[k].el=d}
+
+/* camera */
+const orb={th:0,ph:1.4,d:30,tx:0,ty:-.2,tz:0},goal={...orb},BASE=30;
+function setFocus(id){
+  const whole=id==='whole-body',hid=k=>k==='skeleton'||k==='muscles';
+  for(const k in OB)OB[k].top=whole?(hid(k)?0:1):(k===id?1:(hid(k)?0:.09));
+  goal.th=Math.round(orb.th/(2*Math.PI))*2*Math.PI;goal.ph=1.4;
+  if(whole)Object.assign(goal,{d:30,tx:0,ty:-.2,tz:0});
+  else{const b=new THREE.Box3().setFromObject(OB[id].g),c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3());
+    Object.assign(goal,{d:clamp(Math.max(s.x,s.y,s.z)*2.4+4,9,36),tx:c.x,ty:c.y,tz:c.z})}
+}
+function zoomBy(f){goal.d=clamp(goal.d*f,4,42)}
+document.getElementById('zoomIn').onclick=()=>zoomBy(1/1.3);
+document.getElementById('zoomOut').onclick=()=>zoomBy(1.3);
+document.getElementById('zoomReset').onclick=()=>setFocus(currentOrganId);
+stage.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(e.deltaY*.0015))},{passive:false});
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* pointer */
+const ptrs=new Map(),ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null,lastPinch=0,idle=0,hover=null;
+function pick(e){const r=stage.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(ndc,cam);
+  const h=ray.intersectObjects(PICK).find(i=>OB[i.object.userData.id].cur>.5);return h?h.object.userData.id:null}
+stage.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});stage.setPointerCapture(e.pointerId);down={x:e.clientX,y:e.clientY,moved:ptrs.size>1,btn:e.button,shift:e.shiftKey};
+  if(ptrs.size==2){const p=[...ptrs.values()];lastPinch=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}stage.classList.add('dragging');idle=0});
+stage.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);
+  if(!p){hover=pick(e);stage.style.cursor=hover?'pointer':'';return}
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;idle=0;
+  if(ptrs.size==2){const q=[...ptrs.values()],dd=Math.hypot(q[0].x-q[1].x,q[0].y-q[1].y);if(lastPinch)zoomBy(lastPinch/dd);lastPinch=dd;return}
+  if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>5)down.moved=true;if(!down.moved)return;
+  if(down.btn===2||down.shift){const r=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),u=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1),s=orb.d*.0016;
+    goal.tx+=(-dx*r.x+dy*u.x)*s;goal.ty+=(-dx*r.y+dy*u.y)*s;goal.tz+=(-dx*r.z+dy*u.z)*s}
+  else{goal.th-=dx*.008;goal.ph=clamp(goal.ph-dy*.008,.15,Math.PI-.15)}});
+function endP(e){if(!ptrs.has(e.pointerId))return;
+  if(e.type==='pointerup'&&down&&!down.moved&&ptrs.size===1){const id=pick(e);
+    if(id){if(appMode==='quiz')handleBodyQuizClick(id);else if(id!==currentOrganId)selectOrgan(id)}}
+  ptrs.delete(e.pointerId);lastPinch=0;if(!ptrs.size)stage.classList.remove('dragging')}
+stage.addEventListener('pointerup',endP);stage.addEventListener('pointercancel',endP);
+function flash(id){if(OB[id])OB[id].flash=1.4}
+
+/* loop */
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(stage);resize();
+const v3=new THREE.Vector3();let last=0;
+function tick(ms){requestAnimationFrame(tick);const t=ms*.001,dt=Math.min(t-last,.05);last=t;idle+=dt;
+  if(!ptrs.size&&idle>4&&appMode!=='quiz')goal.th+=dt*.15;
+  for(const k in orb)orb[k]+=(goal[k]-orb[k])*.1;
+  cam.position.set(orb.tx+orb.d*Math.sin(orb.ph)*Math.sin(orb.th),orb.ty+orb.d*Math.cos(orb.ph),orb.tz+orb.d*Math.sin(orb.ph)*Math.cos(orb.th));cam.lookAt(orb.tx,orb.ty,orb.tz);
+  zoomLabel.textContent=Math.round(BASE/orb.d*100)+'%';
+  const hs=Math.pow(Math.max(0,Math.sin(t*7)),3)*.045+1,ls=Math.sin(t*1.6)*.025;
+  OB.heart.g.scale.setScalar(hs);OB.heart.g.position.set(.55*(1-hs),2*(1-hs),.75*(1-hs));
+  OB.lungs.g.scale.set(1+ls*.5,1+ls,1+ls*.5);OB.lungs.g.position.set(0,2.5*(-ls),0);
+  for(const k in OB){const o=OB[k];o.cur+=(o.top-o.cur)*.12;o.flash=Math.max(0,o.flash-dt);
+    o.em+=(((hover===k&&o.cur>.5)?.3:0)+(o.flash>0?.7*Math.abs(Math.sin(o.flash*8)):0)-o.em)*.25;
+    const tr=o.cur<.99;o.g.visible=o.cur>.01;
+    o.mats.forEach(m=>{m.opacity=o.cur;m.emissiveIntensity=o.em;m.depthWrite=o.cur>.6;if(m.transparent!==tr){m.transparent=tr;m.needsUpdate=true}})}
+  const w=stage.clientWidth,h=stage.clientHeight;
+  for(const k in LBL){const L=LBL[k],show=(currentOrganId==='whole-body'||currentOrganId===k)&&OB[k].cur>.5;v3.set(L[0],L[1],L[2]).project(cam);
+    if(!show||v3.z>1){L.el.style.display='none';continue}L.el.style.display='';L.el.style.left=(v3.x*.5+.5)*w+'px';L.el.style.top=(-v3.y*.5+.5)*h+'px'}
+  renderer.render(scene,cam)}
+
+function selectOrgan(id,skip){const organ=ORGANS[id];if(!organ)return;currentOrganId=id;
+  document.querySelectorAll('.organ-item').forEach(el=>el.classList.toggle('active',el.dataset.id===id));
+  if(!skip)renderInfo(organ);setFocus(id)}
+
+renderOrganList();
+selectOrgan('whole-body');
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
